@@ -183,13 +183,3 @@ Skrip menolak berjalan jika training belum dilakukan, supaya laporan tidak beris
 Ekspor database (.sql) untuk dikumpulkan:
 ```powershell
 & "C:\Program Files\PostgreSQL\16\bin\pg_dump.exe" -U postgres -d bookwise -f bookwise.sql
-```
-Kumpulkan: folder project lengkap (termasuk `artifacts/`), `bookwise.sql`, dan laporan `.pdf`.
-
-## Catatan dan keterbatasan
-
-- Sampul buku dimuat dari URL di `books.csv`. Beberapa URL Goodbooks-10k berupa gambar "nophoto" atau sudah tidak aktif;
-  dalam kasus itu website otomatis menampilkan sampul tipografis (judul + penulis) sebagai cadangan.
-- Skor model (0-1) adalah estimasi untuk pengurutan, bukan rating Goodreads.
-- Dengan sedikit rating, estimasi selera pengguna masih kasar; sistem menolak rekomendasi bila rating kurang dari 3.
-- Cookie sesi dibuat tanpa flag `Secure` agar bisa dipakai di `http://localhost`; aktifkan `https_only` bila di-deploy dengan HTTPS.
