@@ -1,3 +1,6 @@
+**NAMA ANGGOTA 1: Joshan Agustyan Hiu/32240173
+NAMA ANGGOTA 2: Samuel Karyoko/32240200**
+
 # BookWise - Hybrid Book Recommendation System
 
 Website rekomendasi buku personal untuk UAS **TIH07 - Pemrograman Web Framework (Python)**.
