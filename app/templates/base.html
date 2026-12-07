@@ -1,0 +1,59 @@
+{% from "_macros.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}BookWise{% endblock %}</title>
+  <meta name="description" content="BookWise recommends books from your own ratings using collaborative filtering (SVD) and content-based filtering (TF-IDF).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  {% include "_sprite.html" %}
+
+  <header class="site-header">
+    <div class="wrap site-header__inner">
+      <a class="brand" href="/" aria-label="BookWise home">{{ icon("book") }}BookWise</a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Toggle navigation">{{ icon("menu") }}</button>
+      <nav class="nav" id="site-nav" aria-label="Main">
+        {% for href, label, _icon in nav_items %}
+        <a href="{{ href }}"{% if path == href or path.startswith(href ~ "/") %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    {% if db_error %}
+    <div class="wrap" style="padding-top: 24px">
+      <div class="notice notice--warn" role="alert">{{ icon("alert") }}
+        <p><strong>The database is not connected.</strong> {{ db_error }}<br>
+        Set <code>DATABASE_URL</code> in <code>.env</code>, make sure PostgreSQL is running, then run <code>alembic upgrade head</code>.</p>
+      </div>
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap site-footer__grid">
+      <div>
+        <a class="brand" href="/">{{ icon("book") }}BookWise</a>
+        <p>A hybrid book recommender built for the Pemrograman Web Framework (Python) final project. Scores shown by the model are estimates between 0 and 1, not Goodreads ratings.</p>
+        <p>Data: <a href="https://github.com/zygmuntz/goodbooks-10k">Goodbooks-10k</a>, a public Goodreads dataset.</p>
+      </div>
+      <ul aria-label="Footer">
+        {% for href, label, _icon in nav_items %}<li><a href="{{ href }}">{{ label }}</a></li>{% endfor %}
+      </ul>
+    </div>
+  </footer>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

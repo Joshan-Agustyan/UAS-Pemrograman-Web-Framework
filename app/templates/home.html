@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cover, metrics_table, icon %}
+{% block title %}BookWise - Find your next great read{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="wrap hero__grid">
+    <div>
+      <h1>Find your next great read.</h1>
+      <p class="hero__lede">Discover books that match your taste, powered by intelligent recommendations.</p>
+      <div class="btn-row">
+        <a class="btn" href="/recommend">Get recommendations</a>
+        <a class="btn btn--ghost" href="/discover">Browse the catalogue</a>
+      </div>
+      <p class="hero__facts">
+        {% if dataset_stats %}Learned from {{ dataset_stats.n_ratings|fmt_int }} ratings by {{ dataset_stats.n_users|fmt_int }} readers on {{ dataset_stats.n_books|fmt_int }} books (Goodbooks-10k, after cleaning).
+        {% else %}Built on the public Goodbooks-10k dataset.{% endif %}
+      </p>
+    </div>
+    <div class="collage" aria-hidden="true">
+      {% if featured|length >= 3 %}
+        {% for b in featured %}{{ cover(b, "lg") }}{% endfor %}
+      {% else %}
+        <svg class="collage-fallback" viewBox="0 0 400 430" role="img" aria-label="A stack of books">
+          <rect x="24" y="30" width="352" height="380" rx="22" fill="#A8B6A0"/>
+          <rect x="70" y="300" width="250" height="40" rx="4" fill="#244438"/>
+          <rect x="90" y="258" width="230" height="38" rx="4" fill="#B9795B"/>
+          <rect x="60" y="218" width="250" height="36" rx="4" fill="#252722"/>
+          <rect x="84" y="178" width="226" height="36" rx="4" fill="#F7F5F0"/>
+          <rect x="74" y="136" width="240" height="38" rx="4" fill="#244438"/>
+        </svg>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if model_error %}
+<div class="wrap">
+  <div class="notice notice--warn" role="status">{{ icon("alert") }}
+    <p><strong>The recommendation model is not available yet.</strong> {{ model_error }}</p>
+  </div>
+</div>
+{% endif %}
+
+<section class="section" id="how-it-works">
+  <div class="wrap split">
+    <div class="split__head">
+      <h2>How BookWise reads your taste</h2>
+      <p class="muted">There is no account to create. Your ratings are kept against a private session in the database, and everything below happens in a few seconds.</p>
+    </div>
+    <ol class="steps">
+      <li><div><h3>Pick books you know</h3><p>Search the catalogue and choose at least three books you have read, whether you loved them or not.</p></div></li>
+      <li><div><h3>Rate them from 1 to 5</h3><p>High ratings pull the results toward similar books. Low ratings push the results away from them.</p></div></li>
+      <li><div><h3>Two models compare notes</h3><p>One studies readers whose rating patterns resemble yours. The other studies titles, authors and tags.</p></div></li>
+      <li><div><h3>Get a ranked list with reasons</h3><p>Every pick shows its scores and the similarities that were found. Books you already rated never come back.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section section--tint" id="algorithms">
+  <div class="wrap">
+    <h2>Two models, one ranking</h2>
+    <div class="two-col">
+      <div>
+        <h3>Collaborative filtering with SVD</h3>
+        <p>A Truncated SVD factorises the reader-by-book rating matrix into a small set of latent factors. Your ratings are projected onto those factors with regularised least squares, so you do not need to exist in the dataset to get a personal result.</p>
+      </div>
+      <div>
+        <h3>Content-based filtering with TF-IDF</h3>
+        <p>Each book becomes a weighted bag of words built from its title, author and tags. Your profile is the rating-weighted sum of the books you rated, and cosine similarity finds books that point the same way.</p>
+      </div>
+    </div>
+    <div class="formula">Hybrid score = w &times; Collaborative + (1 &minus; w) &times; Content
+      <small>Both scores are scaled to 0&ndash;1 across the candidate books before they are mixed.
+        {% if metadata and metadata.evaluated %}The mixing weight w = {{ metadata.cf_weight }} was chosen by comparing several weights on a validation set. The starting guess of 0.7 / 0.3 was only a starting point.
+        {% elif metadata %}This model was trained without evaluation, so w = {{ metadata.cf_weight }} is the unverified default.
+        {% else %}The weight is chosen on a validation set when the model is trained.{% endif %}
+      </small>
+    </div>
+    <a href="/model">Read the full model description</a>
+  </div>
+</section>
+
+<section class="section" id="dataset">
+  <div class="wrap split">
+    <div class="split__head">
+      <h2>The data behind it</h2>
+      <p class="muted">Goodbooks-10k is a public dataset of Goodreads ratings, published at github.com/zygmuntz/goodbooks-10k.</p>
+    </div>
+    <div>
+      {% if dataset_stats %}
+      <p>After cleaning, the training data holds <strong>{{ dataset_stats.n_ratings|fmt_int }}</strong> ratings from <strong>{{ dataset_stats.n_users|fmt_int }}</strong> readers on <strong>{{ dataset_stats.n_books|fmt_int }}</strong> books. The average rating is {{ dataset_stats.mean_rating|fmt_float }} out of 5, and about {{ (dataset_stats.sparsity * 100)|fmt_float(2) }}% of all possible reader-book pairs are unrated, which is why the models need to infer taste from patterns.</p>
+      {% set top = dataset_stats.rating_distribution.values()|max %}
+      <div class="dist" role="img" aria-label="Distribution of ratings from 1 to 5 stars">
+        {% for star, n in dataset_stats.rating_distribution.items() %}
+        <div class="dist__row"><span>{{ star }} {{ "star" if star == "1" else "stars" }}</span><div class="dist__track"><div class="dist__fill" style="width: {{ (n / top * 100)|round|int if top else 0 }}%"></div></div><span class="dist__n">{{ n|fmt_int }}</span></div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="notice">{{ icon("info") }}<p>Dataset statistics appear here after you run <code class="cmd">python -m scripts.prepare_data</code> and <code class="cmd">python -m app.ml.train</code>. Nothing on this page is hardcoded.</p></div>
+      {% endif %}
+      <p style="margin-top: 20px">Books are described by their title, author and tags. Generic shelf tags such as &ldquo;to-read&rdquo; or &ldquo;favorites&rdquo; are removed, because they describe the reader rather than the book.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section--tint" id="performance">
+  <div class="wrap">
+    <h2>How well does it work?</h2>
+    {% if eval_rows %}
+      <p>Measured on ratings that were hidden from the models during training{% if evaluation.protocol %}, using {{ evaluation.protocol.n_eval_users|fmt_int }} sampled readers{% endif %}.</p>
+      {{ metrics_table(eval_rows, eval_k) }}
+      <p class="fineprint">Ranking metrics ask each model to rank a reader&rsquo;s hidden favourites against {{ evaluation.protocol.n_negatives_per_user }} random unrated books. A book without a rating is not necessarily disliked, so these numbers compare models with each other; they are not a promise about your next read. <a href="/model#evaluation">See the protocol and limitations.</a></p>
+    {% else %}
+      <div class="notice">{{ icon("info") }}<p>No evaluation results yet. Train the model with <code class="cmd">python -m app.ml.train</code> and the measured metrics will appear here.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section section--forest cta-band">
+  <div class="wrap">
+    <h2>Rate three books you know. See what the models find.</h2>
+    <p>It takes about a minute, and you can change or delete your ratings at any time.</p>
+    <a class="btn" href="/recommend">Start with your favourites</a>
+  </div>
+</section>
+{% endblock %}

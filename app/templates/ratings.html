@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}My Ratings | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>My ratings</h1>
+    <p>Every book you have rated in this browser. Change a rating, remove it, or add more to sharpen your recommendations.</p>
+  </header>
+
+  <div class="picker">
+    <section class="picker__panel" aria-labelledby="mine-title">
+      <h2 id="mine-title">Books you rated</h2>
+      <p class="stats-line"><span><strong id="shelf-count">0</strong>books</span><span><strong id="shelf-average">-</strong>average rating</span></p>
+      <div class="empty" id="shelf-empty"><p>You have not rated any books yet. Use the search on the right to add some.</p></div>
+      <ul class="shelf" id="shelf-list"></ul>
+      <p class="message" id="picker-message" role="alert" hidden></p>
+      <div class="btn-row" style="margin-top: 20px"><a class="btn" href="/recommend">Get recommendations</a><a class="btn btn--ghost" href="/discover">Browse the catalogue</a></div>
+    </section>
+
+    <aside class="shelf-panel" aria-labelledby="add-title">
+      <h2 id="add-title">Add a rating</h2>
+      <div class="field">
+        <label for="search-input">Search by title or author</label>
+        <div class="search-box">{{ icon("search") }}<input class="input" id="search-input" type="search" autocomplete="off" maxlength="100" placeholder="Start typing a title"></div>
+      </div>
+      <ul class="results" id="search-results" aria-live="polite"></ul>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/js/picker.js"></script>{% endblock %}

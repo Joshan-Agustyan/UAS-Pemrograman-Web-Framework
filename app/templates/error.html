@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | BookWise{% endblock %}
+{% block content %}
+<section class="error-page">
+  <div class="wrap">
+    <p class="status">{{ status }}</p>
+    <h1>{{ title }}</h1>
+    {% if message %}<p class="muted" style="font-size:1.2rem">{{ message }}</p>{% endif %}
+    <div class="btn-row" style="margin-top: 28px">
+      <a class="btn" href="/">Back to home</a>
+      <a class="btn btn--ghost" href="/discover">Browse books</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

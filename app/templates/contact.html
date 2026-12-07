@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Contact Us | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>Contact us</h1>
+    <p>{{ project.description or "The people behind BookWise." }}</p>
+  </header>
+
+  <div class="two-col" style="margin-bottom: 40px">
+    <div>
+      <h2>The project</h2>
+      <p><strong>{{ project.name or "BookWise" }}</strong></p>
+      {% if project.course %}<p class="muted">Course: {{ project.course }}{% if project.class %}, class {{ project.class }}{% endif %}</p>{% endif %}
+      {% if project.institution %}<p class="muted">{{ project.institution }}</p>{% endif %}
+    </div>
+    <div>
+      <h2>Built with</h2>
+      <p>FastAPI, Jinja2, PostgreSQL, SQLAlchemy and Alembic on the web side; scikit-learn (TruncatedSVD and TF-IDF), pandas and SciPy for the recommendation models.</p>
+    </div>
+  </div>
+
+  <h2>Team</h2>
+  {% if not members_filled %}
+  <div class="notice">{{ icon("info") }}<p>Team details have not been filled in yet. Open <code class="cmd">app/members.json</code>, add each member&rsquo;s name, student ID and role, then reload this page.</p></div>
+  {% else %}
+  <ul class="members">
+    {% for m in members if m.name %}
+    <li class="member">
+      <h2>{{ m.name }}</h2>
+      <dl>
+        {% if m.nim %}<dt>Student ID</dt><dd>{{ m.nim }}</dd>{% endif %}
+        {% if m.role %}<dt>Role</dt><dd>{{ m.role }}</dd>{% endif %}
+        {% if m.email %}<dt>Email</dt><dd><a href="mailto:{{ m.email }}">{{ m.email }}</a></dd>{% endif %}
+        {% if m.github %}<dt>GitHub</dt><dd>{{ m.github }}</dd>{% endif %}
+      </dl>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <div style="height: 96px"></div>
+</div>
+{% endblock %}

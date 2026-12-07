@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import rec_card %}
+{% block title %}Recommendations from {{ history.created_at|fmt_dt }} | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>Your recommendations</h1>
+    <p>Generated {{ history.created_at|fmt_dt }} from {{ history.input_preferences|length }} {{ "rating" if history.input_preferences|length == 1 else "ratings" }}. Collaborative weight {{ '%.1f'|format(history.hybrid_weight) }}, content weight {{ '%.1f'|format(1 - history.hybrid_weight) }}.</p>
+    <ul class="chips" aria-label="Books this list was based on">
+      {% for p in history.input_preferences %}<li class="chip"><svg class="icon" aria-hidden="true"><use href="#i-star"></use></svg>{{ p.rating }} {{ p.title }}</li>{% endfor %}
+    </ul>
+  </header>
+
+  {% if history.items %}
+  <ol class="rec-list">
+    {% for item in history.items %}{{ rec_card(item, loop.first) }}{% endfor %}
+  </ol>
+  {% else %}
+  <div class="empty"><p>This list has no books. Try again after rating a few more.</p></div>
+  {% endif %}
+
+  <p class="fineprint">The three bars are the model&rsquo;s own scores scaled from 0 to 1 across all books you have not rated. They are estimates for ranking, not Goodreads ratings, and the listed similarities describe statistical patterns rather than reasons you will enjoy a book.</p>
+  <div class="btn-row" style="margin: 28px 0 96px">
+    <a class="btn btn--ghost" href="/history">Back to history</a>
+    <a class="btn" href="/recommend">Rate more books</a>
+    <form class="inline-form" method="post" action="/history/{{ history.id }}/delete" data-confirm="Delete this recommendation and its results?">
+      <button class="btn btn--danger" type="submit">Delete this list</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

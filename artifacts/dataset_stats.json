@@ -1,0 +1,162 @@
+{
+  "n_books": 10000,
+  "n_users": 53424,
+  "n_ratings": 5976479,
+  "mean_rating": 3.9198655261735214,
+  "rating_distribution": {
+    "1": 124195,
+    "2": 359257,
+    "3": 1370916,
+    "4": 2139018,
+    "5": 1983093
+  },
+  "ratings_per_user": {
+    "mean": 111.86880428271938,
+    "median": 111.0,
+    "min": 19,
+    "max": 200
+  },
+  "ratings_per_book": {
+    "mean": 597.6479,
+    "median": 248.0,
+    "min": 8,
+    "max": 22806
+  },
+  "sparsity": 0.988813119571728,
+  "tag_distribution": [
+    {
+      "tag": "fiction",
+      "books": 7164
+    },
+    {
+      "tag": "series",
+      "books": 3496
+    },
+    {
+      "tag": "fantasy",
+      "books": 3037
+    },
+    {
+      "tag": "romance",
+      "books": 2676
+    },
+    {
+      "tag": "young-adult",
+      "books": 2200
+    },
+    {
+      "tag": "mystery",
+      "books": 1999
+    },
+    {
+      "tag": "contemporary",
+      "books": 1954
+    },
+    {
+      "tag": "ya",
+      "books": 1677
+    },
+    {
+      "tag": "non-fiction",
+      "books": 1662
+    },
+    {
+      "tag": "nonfiction",
+      "books": 1506
+    },
+    {
+      "tag": "classics",
+      "books": 1463
+    },
+    {
+      "tag": "historical-fiction",
+      "books": 1452
+    },
+    {
+      "tag": "adult",
+      "books": 1412
+    },
+    {
+      "tag": "thriller",
+      "books": 1307
+    },
+    {
+      "tag": "literature",
+      "books": 1062
+    },
+    {
+      "tag": "crime",
+      "books": 1040
+    },
+    {
+      "tag": "paranormal",
+      "books": 1011
+    },
+    {
+      "tag": "historical",
+      "books": 1006
+    },
+    {
+      "tag": "science-fiction",
+      "books": 1001
+    },
+    {
+      "tag": "adventure",
+      "books": 954
+    }
+  ],
+  "publication_trend": [
+    {
+      "label": "<1900",
+      "count": 379
+    },
+    {
+      "label": "1900s",
+      "count": 51
+    },
+    {
+      "label": "1910s",
+      "count": 50
+    },
+    {
+      "label": "1920s",
+      "count": 89
+    },
+    {
+      "label": "1930s",
+      "count": 121
+    },
+    {
+      "label": "1940s",
+      "count": 155
+    },
+    {
+      "label": "1950s",
+      "count": 210
+    },
+    {
+      "label": "1960s",
+      "count": 272
+    },
+    {
+      "label": "1970s",
+      "count": 400
+    },
+    {
+      "label": "1980s",
+      "count": 704
+    },
+    {
+      "label": "1990s",
+      "count": 1360
+    },
+    {
+      "label": "2000s",
+      "count": 3121
+    },
+    {
+      "label": "2010s",
+      "count": 3067
+    }
+  ]
+}

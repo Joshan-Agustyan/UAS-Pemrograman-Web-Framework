@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Personalized Recommendations | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>Tell us what you have read</h1>
+    <p>Search for books you know and rate them from 1 to 5. With at least {{ min_ratings }} ratings, the models can build a recommendation list just for you.</p>
+  </header>
+
+  {% if model_error %}
+  <div class="notice notice--warn" role="status">{{ icon("alert") }}<p><strong>The recommendation model is not available yet.</strong> {{ model_error }} You can still rate books; the button below will work once the model is trained.</p></div>
+  {% endif %}
+
+  <div class="picker">
+    <section class="picker__panel" aria-labelledby="find-title">
+      <h2 id="find-title">Find books</h2>
+      <div class="field">
+        <label for="search-input">Search by title or author</label>
+        <div class="search-box">{{ icon("search") }}<input class="input" id="search-input" type="search" autocomplete="off" maxlength="100" placeholder="Start typing, for example: Hunger Games"></div>
+      </div>
+      <ul class="results" id="search-results" aria-live="polite"></ul>
+    </section>
+
+    <aside class="shelf-panel" aria-labelledby="shelf-title">
+      <h2 id="shelf-title">Your ratings (<span id="shelf-count">0</span>)</h2>
+      <div class="progress" role="presentation"><div class="progress__bar" id="shelf-bar"></div></div>
+      <p class="small muted" id="shelf-need">Rate {{ min_ratings }} more books to unlock recommendations.</p>
+      <div class="empty" id="shelf-empty"><p>Nothing here yet. Rate a book from the search results and it will appear on this shelf.</p></div>
+      <ul class="shelf" id="shelf-list" data-min="{{ min_ratings }}"></ul>
+      <div class="shelf-actions">
+        <div class="field"><label for="top-n">Results</label>
+          <select class="select" id="top-n"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select>
+        </div>
+        <button class="btn" id="recommend-btn" type="button" disabled>Get recommendations</button>
+      </div>
+      <p class="message" id="picker-message" role="alert" hidden></p>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="/static/js/picker.js"></script>{% endblock %}

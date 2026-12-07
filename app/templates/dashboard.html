@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cover, icon, rec_card %}
+{% block title %}Dashboard Analytics | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>Dashboard</h1>
+    <p>What the dataset looks like, which books lead it, and your latest recommendations. Every figure is computed from the data, not typed in.</p>
+  </header>
+
+  {% if not stats %}
+  <div class="notice">{{ icon("info") }}<p>Dataset statistics are missing. Run <code class="cmd">python -m scripts.prepare_data</code> and <code class="cmd">python -m app.ml.train</code> to generate them.</p></div>
+  {% endif %}
+  {% if not catalog %}
+  <div class="notice notice--warn">{{ icon("alert") }}<p>The book catalogue could not be read from PostgreSQL, so book charts and rankings are hidden. Run <code class="cmd">alembic upgrade head</code> and <code class="cmd">python -m scripts.import_books</code>.</p></div>
+  {% endif %}
+
+  <div class="bento">
+    <section class="tile tile--7" aria-labelledby="t-ratings">
+      <h2 id="t-ratings">How readers rate</h2>
+      <p class="muted">Number of ratings at each star level across the whole dataset.</p>
+      {% if stats %}<div class="chart-box"><canvas id="chart-ratings" role="img" aria-label="Bar chart of the number of ratings per star level"></canvas></div>{% else %}<p class="muted">No data yet.</p>{% endif %}
+      <p class="muted small" data-chart-fallback></p>
+    </section>
+
+    <section class="tile tile--5 tile--forest" aria-labelledby="t-totals">
+      <h2 id="t-totals">The dataset in total</h2>
+      <p class="muted">After cleaning and removing duplicates.</p>
+      <ul class="totals">
+        <li><span>Books</span><strong>{{ (stats.n_books if stats else (catalog.total_books if catalog else None))|fmt_int }}</strong></li>
+        <li><span>Readers</span><strong>{{ stats.n_users|fmt_int if stats else "-" }}</strong></li>
+        <li><span>Ratings</span><strong>{{ stats.n_ratings|fmt_int if stats else "-" }}</strong></li>
+        <li><span>Mean rating</span><strong>{{ stats.mean_rating|fmt_float if stats else "-" }}</strong></li>
+      </ul>
+    </section>
+
+    <section class="tile tile--4 tile--sage" aria-labelledby="t-tags">
+      <h2 id="t-tags">Most common tags</h2>
+      <p class="muted">Books carrying each tag, generic shelf tags excluded.</p>
+      {% if catalog and catalog.tags %}<div class="chart-box chart-box--tall"><canvas id="chart-tags" role="img" aria-label="Horizontal bar chart of the most common tags"></canvas></div>{% else %}<p class="muted">No data yet.</p>{% endif %}
+    </section>
+
+    <section class="tile tile--8" aria-labelledby="t-years">
+      <h2 id="t-years">When the books were published</h2>
+      <p class="muted">Books per decade by original publication year.</p>
+      {% if catalog and catalog.year_trend %}<div class="chart-box chart-box--tall"><canvas id="chart-years" role="img" aria-label="Line chart of books per decade of publication"></canvas></div>{% else %}<p class="muted">No data yet.</p>{% endif %}
+    </section>
+
+    <section class="tile tile--6" aria-labelledby="t-top">
+      <h2 id="t-top">Highest rated</h2>
+      <p class="muted">By dataset average, among books with at least {{ catalog.min_ratings_for_top_rated|fmt_int if catalog else "many" }} ratings.</p>
+      {% if catalog and catalog.top_rated %}
+      <ol class="ranked">
+        {% for b in catalog.top_rated %}
+        <li>{{ cover(b, "sm") }}<div><p class="ranked__title">{{ b.title }}</p><p class="ranked__author">{{ b.authors|first_author }}</p></div><span class="ranked__val">{{ b.average_rating|fmt_float }}</span></li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="muted">No data yet.</p>{% endif %}
+    </section>
+
+    <section class="tile tile--6" aria-labelledby="t-pop">
+      <h2 id="t-pop">Most rated</h2>
+      <p class="muted">By number of ratings on Goodreads.</p>
+      {% if catalog and catalog.popular %}
+      <ol class="ranked">
+        {% for b in catalog.popular %}
+        <li>{{ cover(b, "sm") }}<div><p class="ranked__title">{{ b.title }}</p><p class="ranked__author">{{ b.authors|first_author }}</p></div><span class="ranked__val">{{ b.ratings_count|fmt_int }}</span></li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="muted">No data yet.</p>{% endif %}
+    </section>
+
+    <section class="tile" aria-labelledby="t-mine">
+      <h2 id="t-mine">Your latest recommendations</h2>
+      {% if latest and latest.items %}
+      <p class="muted">Generated {{ latest.created_at|fmt_dt }}. <a href="/history/{{ latest.id }}">See the full list with reasons</a>.</p>
+      <ul class="mini-recs">
+        {% for it in latest.items[:5] %}
+        <li>{{ cover(it.book, "lg") }}<p class="ranked__title" style="margin-top: 10px">{{ it.book.title }}</p><p class="ranked__author">Hybrid score {{ '%.2f'|format(it.hybrid_score) }}</p></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">You have no recommendations yet. Personal picks only appear after you rate a few books; BookWise will not guess without them.</p>
+      <a class="btn" href="/recommend">Rate books to begin</a>
+      {% endif %}
+    </section>
+  </div>
+</div>
+<script type="application/json" id="dashboard-data">{{ chart_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="/static/js/charts.js"></script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Recommendation History | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>Recommendation history</h1>
+    <p>Every list BookWise generated for you in this browser, saved with the ratings it was based on.</p>
+  </header>
+
+  {% if histories %}
+  <ul class="history-list">
+    {% for h in histories %}
+    <li class="history-item">
+      <div>
+        <h2>{{ h.created_at|fmt_dt }}</h2>
+        <p class="muted">{{ h.items|length }} {{ "book" if h.items|length == 1 else "books" }} recommended from {{ h.input_preferences|length }} {{ "rating" if h.input_preferences|length == 1 else "ratings" }}. Collaborative weight {{ '%.1f'|format(h.hybrid_weight) }}, content weight {{ '%.1f'|format(1 - h.hybrid_weight) }}.</p>
+        {% if h.items %}<p>Top picks: {% for it in h.items[:3] %}<strong>{{ it.book.title }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+        <ul class="chips" aria-label="Books you rated for this list">
+          {% for p in h.input_preferences[:6] %}<li class="chip">{{ icon("star") }}{{ p.rating }} {{ p.title }}</li>{% endfor %}
+          {% if h.input_preferences|length > 6 %}<li class="chip">+{{ h.input_preferences|length - 6 }} more</li>{% endif %}
+        </ul>
+      </div>
+      <div class="history-actions">
+        <a class="btn btn--small" href="/history/{{ h.id }}">View results</a>
+        <form class="inline-form" method="post" action="/history/{{ h.id }}/delete" data-confirm="Delete this recommendation and its results?">
+          <button class="btn btn--danger btn--small" type="submit">Delete</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/history/delete-all" style="margin-top: 28px" data-confirm="Delete your entire recommendation history?">
+    <button class="link-btn" type="submit">Delete all history</button>
+  </form>
+  {% else %}
+  <div class="empty"><p><strong>No recommendations yet.</strong> Rate a few books and BookWise will save each list here.</p>
+    <a class="btn" href="/recommend">Rate books</a></div>
+  {% endif %}
+  <div style="height: 96px"></div>
+</div>
+{% endblock %}

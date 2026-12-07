@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_macros.html" import metrics_table, icon %}
+{% block title %}Model Information | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>Model information</h1>
+    <p>What data BookWise learns from, how each model works, how they are combined, and how well they perform.</p>
+  </header>
+
+  {% if model_error %}
+  <div class="notice notice--warn" role="status">{{ icon("alert") }}<p><strong>The model has not been trained yet.</strong> {{ model_error }}</p></div>
+  {% endif %}
+
+  <div class="doc">
+    <nav class="toc" aria-label="On this page">
+      <a href="#dataset">Dataset</a>
+      <a href="#preprocessing">Preprocessing</a>
+      <a href="#collaborative">Collaborative filtering</a>
+      <a href="#svd">Truncated SVD</a>
+      <a href="#content">TF-IDF and cosine</a>
+      <a href="#hybrid">Weighted hybrid</a>
+      <a href="#evaluation">Evaluation</a>
+      <a href="#tradeoffs">Strengths and limits</a>
+    </nav>
+
+    <div class="prose">
+      <section id="dataset">
+        <h2>Dataset</h2>
+        <p>BookWise uses <a href="https://github.com/zygmuntz/goodbooks-10k">Goodbooks-10k</a>, a public dataset of Goodreads ratings on the ten thousand most-rated books. Four files are used: <code class="cmd">books.csv</code> (title, author, year, average rating, cover URL), <code class="cmd">ratings.csv</code> (reader, book, rating from 1 to 5), <code class="cmd">book_tags.csv</code> and <code class="cmd">tags.csv</code> (the tags readers gave each book). No scraping and no paid API are involved.</p>
+        {% if dataset_stats %}
+        <div class="table-wrap"><table class="table">
+          <caption>Computed from the cleaned dataset.</caption>
+          <tbody>
+            <tr><th scope="row">Books</th><td>{{ dataset_stats.n_books|fmt_int }}</td></tr>
+            <tr><th scope="row">Readers</th><td>{{ dataset_stats.n_users|fmt_int }}</td></tr>
+            <tr><th scope="row">Ratings</th><td>{{ dataset_stats.n_ratings|fmt_int }}</td></tr>
+            <tr><th scope="row">Mean rating</th><td>{{ dataset_stats.mean_rating|fmt_float }}</td></tr>
+            <tr><th scope="row">Ratings per reader (mean / median)</th><td>{{ dataset_stats.ratings_per_user.mean|fmt_float(1) }} / {{ dataset_stats.ratings_per_user.median|fmt_float(0) }}</td></tr>
+            <tr><th scope="row">Share of reader-book pairs left unrated</th><td>{{ (dataset_stats.sparsity * 100)|fmt_float(2) }}%</td></tr>
+          </tbody>
+        </table></div>
+        {% endif %}
+      </section>
+
+      <section id="preprocessing">
+        <h2>Preprocessing</h2>
+        <ol>
+          <li>Check that every file exists and has the columns it needs.</li>
+          <li>Look for missing values in books and ratings, and drop rows that cannot be repaired.</li>
+          <li>Remove duplicate books and duplicate (reader, book) ratings, keeping the last rating.</li>
+          <li>Validate IDs and values: ratings must be whole numbers from 1 to 5 and must point to a known book.</li>
+          <li>Merge book metadata. Tags are joined through <code class="cmd">goodreads_book_id</code>, merged where duplicated, and generic shelf tags (to-read, favorites, owned, year shelves and similar) are dropped. The ten most-used remaining tags are kept per book.</li>
+          <li>Build ID mappings and the sparse reader-by-book matrix used for training.</li>
+          <li>Build one text per book from its title, author and tags for TF-IDF.</li>
+        </ol>
+        {% if preprocessing %}
+        <div class="table-wrap"><table class="table">
+          <caption>Counts recorded by the preprocessing run.</caption>
+          <tbody>
+            <tr><th scope="row">Rating rows read</th><td>{{ preprocessing.ratings_raw_rows|fmt_int }}</td></tr>
+            <tr><th scope="row">Duplicate ratings removed</th><td>{{ preprocessing.ratings_duplicates_removed|fmt_int }}</td></tr>
+            <tr><th scope="row">Invalid rating values removed</th><td>{{ preprocessing.ratings_invalid_value_removed|fmt_int }}</td></tr>
+            <tr><th scope="row">Ratings for unknown books removed</th><td>{{ preprocessing.ratings_unknown_book_removed|fmt_int }}</td></tr>
+            <tr><th scope="row">Ratings kept</th><td>{{ preprocessing.ratings_clean_rows|fmt_int }}</td></tr>
+            <tr><th scope="row">Distinct generic tags removed</th><td>{{ preprocessing.generic_tags_distinct_removed|fmt_int }}</td></tr>
+            <tr><th scope="row">Books left without any tag</th><td>{{ preprocessing.books_without_tags|fmt_int }}</td></tr>
+          </tbody>
+        </table></div>
+        {% endif %}
+      </section>
+
+      <section id="collaborative">
+        <h2>Collaborative filtering</h2>
+        <p>Collaborative filtering uses the crowd: if readers who rated your books similarly loved another book, that book is a good candidate for you. It needs no description of the books at all, only ratings.</p>
+        <p>Each rating is first centred by subtracting a baseline made of the global mean, a damped bias for the book and a damped bias for the reader. What is left, the residual, is the part that depends on taste.</p>
+      </section>
+
+      <section id="svd">
+        <h2>Truncated SVD</h2>
+        <p>The residuals form a very sparse matrix. <code class="cmd">TruncatedSVD</code> from scikit-learn factorises it into a small number of latent factors{% if metadata %} ({{ metadata.svd_components }} in the current model){% endif %}: directions in which books and readers vary together, for example a leaning toward fast-paced fantasy.</p>
+        <p>A visitor to this site is not in the training matrix. Their latent profile is estimated from the books they rated by regularised least squares against the book factors:</p>
+        <p><code class="cmd">p = (QᵀQ + λI)⁻¹ Qᵀ r</code>, and the estimate for book i is <code class="cmd">r̂ = μ + b_user + b_i + p · q_i</code></p>
+        <p>The regularisation strength λ is chosen on the validation set{% if evaluation %} (current value: {{ evaluation.best.ridge_lambda }}){% endif %}. No dataset user ID is ever borrowed or guessed.</p>
+      </section>
+
+      <section id="content">
+        <h2>TF-IDF and cosine similarity</h2>
+        <p><code class="cmd">TfidfVectorizer</code> turns each book&rsquo;s text into a vector. A word counts for more when it is frequent in that book and rare across the catalogue, so &ldquo;dragons&rdquo; says more than &ldquo;novel&rdquo;. Author names are kept as single tokens so two books by the same author match.</p>
+        <p>Your profile is the sum of the vectors of the books you rated, each weighted by <em>rating &minus; 3</em>. A 5 pulls strongly toward a book, a 3 does nothing, and a 1 pushes away from it. Cosine similarity between your profile and every book then gives the content score.</p>
+      </section>
+
+      <section id="hybrid">
+        <h2>Weighted hybrid</h2>
+        <div class="formula">Hybrid score = w &times; CF score + (1 &minus; w) &times; Content score</div>
+        <p>Both scores are min-max scaled to the range 0&ndash;1 across the candidate books, then mixed. Books you already rated are excluded and the top results are shown with both component scores and the similarities that were detected (shared tags, same author, closest text match).</p>
+        {% if evaluation %}
+        <p>The pair 0.7 / 0.3 was only the starting point. Weights from 0.0 to 1.0 in steps of 0.1 were compared on the validation set using NDCG@{{ eval_k }}, and the winner was {{ evaluation.best.cf_weight }} / {{ evaluation.best.content_weight }}.</p>
+        <div class="table-wrap"><table class="table">
+          <caption>Validation results by collaborative-filtering weight. The highlighted row was chosen.</caption>
+          <thead><tr><th scope="col">CF weight</th><th scope="col">NDCG@{{ eval_k }}</th><th scope="col">Precision@{{ eval_k }}</th><th scope="col">Recall@{{ eval_k }}</th><th scope="col">RMSE</th></tr></thead>
+          <tbody>
+          {% for r in evaluation.weight_search %}
+            <tr{% if r.cf_weight == evaluation.best.cf_weight %} class="is-chosen"{% endif %}><th scope="row">{{ '%.1f'|format(r.cf_weight) }}</th><td>{{ '%.4f'|format(r['ndcg@' ~ eval_k]) }}</td><td>{{ '%.4f'|format(r['precision@' ~ eval_k]) }}</td><td>{{ '%.4f'|format(r['recall@' ~ eval_k]) }}</td><td>{{ '%.4f'|format(r.rmse) }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+        {% endif %}
+      </section>
+
+      <section id="evaluation">
+        <h2>Evaluation</h2>
+        {% if eval_rows %}
+        <p>Accuracy is not used, because recommending is ranking rather than classifying. The rating metrics are RMSE and MAE; the ranking metrics are Precision@K, Recall@K and NDCG@K.</p>
+        {{ metrics_table(eval_rows, eval_k) }}
+        {% set p = evaluation.protocol %}
+        <h3>Protocol</h3>
+        <ul>
+          <li>Each reader&rsquo;s ratings are split separately into train, validation and test ({{ (p.val_fraction * 100)|round|int }}% validation, {{ (p.test_fraction * 100)|round|int }}% test), so test ratings never enter training. Random seed: {{ p.seed }}.</li>
+          <li>{{ p.n_train_ratings|fmt_int }} train, {{ p.n_val_ratings|fmt_int }} validation and {{ p.n_test_ratings|fmt_int }} test ratings; metrics use {{ p.n_eval_users|fmt_int }} sampled readers.</li>
+          <li>Ranking: each reader&rsquo;s held-out ratings of {{ p.positive_threshold }} or higher are mixed with {{ p.n_negatives_per_user }} randomly sampled books they never rated, and the model ranks them all.</li>
+          <li>The evaluated models were trained on the train split only; the model used by this site is retrained on all ratings with the chosen settings.</li>
+        </ul>
+        <h3>Limitations of this evaluation</h3>
+        <ul>{% for item in p.limitations %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% else %}
+        <div class="notice">{{ icon("info") }}<p>No evaluation results yet. Run <code class="cmd">python -m app.ml.train</code>; the measured values will be shown here exactly as computed.</p></div>
+        {% endif %}
+        {% if metadata %}
+        <p class="fineprint">Trained {{ metadata.created_at }} in {{ metadata.training_seconds }} s with scikit-learn {{ metadata.versions['scikit-learn'] }}, {{ metadata.n_books|fmt_int }} books and {{ metadata.n_ratings|fmt_int }} ratings.</p>
+        {% endif %}
+      </section>
+
+      <section id="tradeoffs">
+        <h2>Strengths and limits</h2>
+        <div class="prose-pair">
+          <div>
+            <h3>Strengths</h3>
+            <ul>
+              <li>Collaborative filtering finds tastes that text alone cannot describe.</li>
+              <li>Content-based filtering works for books with few ratings and explains itself with tags and authors.</li>
+              <li>Mixing them lets one model cover for the other.</li>
+              <li>New visitors need no account, only a few ratings.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Limits</h3>
+            <ul>
+              <li>With only a handful of ratings the estimate of your taste is rough.</li>
+              <li>The dataset covers popular books, so niche titles are missing.</li>
+              <li>Tags are written by readers and can be noisy.</li>
+              <li>Scores are statistical similarity, not a reason you will enjoy a book, and they are not Goodreads ratings.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

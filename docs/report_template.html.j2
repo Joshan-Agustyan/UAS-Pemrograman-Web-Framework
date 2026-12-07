@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Laporan UAS - BookWise</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #222; max-width: 800px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 24pt; margin: 0 0 4px; color: #244438; }
+  h2 { font-size: 15pt; color: #244438; border-bottom: 2px solid #B9795B; padding-bottom: 4px; margin-top: 28px; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin: 18px 0 6px; page-break-after: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 14px; font-size: 10pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #bbb; padding: 5px 8px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: #E5EAE0; }
+  tr.chosen td { background: #FBF1EA; font-weight: bold; }
+  code, pre { font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+  pre { background: #F4F4F0; border: 1px solid #ddd; padding: 10px; overflow-x: auto; white-space: pre; page-break-inside: avoid; }
+  .todo { border: 2px dashed #B9795B; background: #FFF6F0; padding: 14px; margin: 12px 0; color: #8F5A40; page-break-inside: avoid; }
+  .meta { color: #555; }
+  .note { font-size: 9.5pt; color: #555; }
+  @media print { body { padding: 0; } .noprint { display: none; } }
+</style>
+</head>
+<body>
+
+<p class="noprint note"><strong>Cara membuat PDF:</strong> buka file ini di Chrome/Edge, isi kotak bertanda "ISI SENDIRI", lalu tekan Ctrl+P dan pilih "Save as PDF". Seluruh angka evaluasi di bawah dibaca otomatis dari <code>artifacts/evaluation.json</code> hasil training Anda.</p>
+
+<h1>BookWise - Hybrid Book Recommendation System</h1>
+<p class="meta">Laporan UAS {{ project.course or "TIH07 - Pemrograman Web Framework (Python)" }}{% if project.class %}, Kelas {{ project.class }}{% endif %}<br>
+Dibuat otomatis pada {{ generated_at }} dari hasil training dan preprocessing yang sebenarnya.</p>
+
+<h3>Anggota kelompok</h3>
+{% if members %}
+<table><thead><tr><th>Nama</th><th>NIM</th></tr></thead><tbody>
+{% for m in members %}<tr><td>{{ m.name }}</td><td>{{ m.nim or "-" }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}
+<div class="todo">ISI SENDIRI: nama dan NIM anggota. Isi di <code>app/members.json</code>, lalu jalankan ulang <code>python -m scripts.build_report</code>.</div>
+{% endif %}
+
+<h2>1. Identifikasi Masalah</h2>
+<p>Bidang: Hiburan (rekomendasi bacaan). Pembaca sulit menemukan buku yang sesuai minat di tengah puluhan ribu judul. Rating rata-rata dan popularitas saja tidak personal, karena setiap pembaca memiliki preferensi berbeda. Sistem perlu memanfaatkan pola rating pembaca lain sekaligus karakteristik buku.</p>
+<p>Tujuan: memberikan rekomendasi buku yang personal berdasarkan rating yang diberikan pengguna, membandingkan beberapa metode rekomendasi secara terukur, dan menyajikannya dalam website FastAPI yang terhubung ke model AI dan database PostgreSQL.</p>
+
+<h2>2. Pemilihan Dataset</h2>
+<p>Dataset: <strong>Goodbooks-10k</strong> (publik), <code>https://github.com/zygmuntz/goodbooks-10k</code>. Dipilih karena memuat rating eksplisit skala 1-5 dari banyak pengguna (cocok untuk collaborative filtering) sekaligus metadata judul, penulis, dan tag buku (cocok untuk content-based filtering). File yang dipakai: <code>books.csv</code>, <code>ratings.csv</code>, <code>book_tags.csv</code>, <code>tags.csv</code>.</p>
+{% if stats %}
+<table><caption>Ukuran dataset setelah preprocessing (dihitung dari data)</caption><tbody>
+<tr><td>Jumlah buku</td><td>{{ "{:,}".format(stats.n_books) }}</td></tr>
+<tr><td>Jumlah pengguna dataset</td><td>{{ "{:,}".format(stats.n_users) }}</td></tr>
+<tr><td>Jumlah rating</td><td>{{ "{:,}".format(stats.n_ratings) }}</td></tr>
+<tr><td>Rata-rata rating</td><td>{{ "%.3f"|format(stats.mean_rating) }}</td></tr>
+<tr><td>Rating per pengguna (rata-rata / median)</td><td>{{ "%.1f"|format(stats.ratings_per_user.mean) }} / {{ "%.0f"|format(stats.ratings_per_user.median) }}</td></tr>
+<tr><td>Proporsi pasangan pengguna-buku tanpa rating</td><td>{{ "%.2f"|format(stats.sparsity * 100) }}%</td></tr>
+</tbody></table>
+<table><caption>Distribusi rating</caption><thead><tr><th>Rating</th><th>Jumlah</th></tr></thead><tbody>
+{% for k, v in stats.rating_distribution.items() %}<tr><td>{{ k }}</td><td>{{ "{:,}".format(v) }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+
+<h2>3. Alasan Pemilihan Algoritma</h2>
+<ul>
+<li><strong>Collaborative Filtering - TruncatedSVD:</strong> memfaktorkan matriks pengguna-buku yang sangat jarang menjadi latent factors sehingga pola selera yang tidak tertulis di metadata dapat dipelajari. Pengguna baru diestimasi lewat regularized least squares terhadap item factors sehingga tidak memerlukan User ID dataset.</li>
+<li><strong>Content-Based Filtering - TF-IDF dan Cosine Similarity:</strong> memakai judul, penulis, dan tag sehingga tetap bekerja untuk buku dengan sedikit rating dan memberi alasan rekomendasi yang bisa dijelaskan.</li>
+<li><strong>Weighted Hybrid:</strong> Hybrid Score = w x CF + (1 - w) x CB, dengan kedua skor dinormalisasi ke 0-1. Kelemahan satu metode ditutupi oleh metode lain. Bobot awal 0.7/0.3 hanya titik awal; bobot diuji pada validation set.</li>
+</ul>
+
+<h2>4. Preprocessing</h2>
+<ol>
+<li>Memeriksa keberadaan file dan kolom wajib.</li>
+<li>Memeriksa missing values pada books dan ratings.</li>
+<li>Menghapus duplikasi buku dan duplikasi rating (user_id, book_id).</li>
+<li>Memvalidasi ID dan nilai rating (bilangan bulat 1-5, buku harus ada di katalog).</li>
+<li>Membersihkan dan menggabungkan metadata; tag digabung lewat <code>goodreads_book_id</code>; tag generik (to-read, favorites, owned, tag tahun, dll.) dibuang; 10 tag teratas per buku disimpan.</li>
+<li>Membuat mapping ID buku dan pengguna serta matriks interaksi sparse.</li>
+<li>Membentuk teks per buku (judul + penulis + tag) untuk TF-IDF.</li>
+</ol>
+{% if prep %}
+<table><caption>Hasil preprocessing (dari preprocessing_report.json)</caption><tbody>
+{% for label, key in prep_rows %}{% if prep.get(key) is not none %}<tr><td>{{ label }}</td><td>{{ "{:,}".format(prep[key]) }}</td></tr>{% endif %}{% endfor %}
+</tbody></table>
+{% endif %}
+
+<h2>5. Training dan Testing</h2>
+{% if meta %}
+<p>Model dilatih pada {{ meta.created_at }} selama {{ meta.training_seconds }} detik. Versi: Python {{ meta.versions.python }}, scikit-learn {{ meta.versions["scikit-learn"] }}, pandas {{ meta.versions.pandas }}, numpy {{ meta.versions.numpy }}.</p>
+{% endif %}
+{% if ev %}
+{% set p = ev.protocol %}
+<ul>
+<li>Pembagian data <strong>per pengguna</strong>: train / validation ({{ (p.val_fraction*100)|round|int }}%) / test ({{ (p.test_fraction*100)|round|int }}%) sehingga data test tidak masuk training. Seed acak: {{ p.seed }}.</li>
+<li>Jumlah rating: train {{ "{:,}".format(p.n_train_ratings) }}, validation {{ "{:,}".format(p.n_val_ratings) }}, test {{ "{:,}".format(p.n_test_ratings) }}; metrik dihitung pada {{ "{:,}".format(p.n_eval_users) }} pengguna sampel.</li>
+<li>TruncatedSVD: {{ meta.svd_components }} komponen, random_state {{ meta.config.cf.random_state }}. Rasio varians yang dijelaskan: {{ "%.4f"|format(meta.svd_explained_variance_ratio) }}.</li>
+<li>Tuning pada validation set: ridge lambda {{ ev.ridge_search|map(attribute="ridge_lambda")|list }} dan bobot CF 0.0 sampai 1.0 (langkah 0.1). Pemilihan berdasarkan {{ ev.primary_metric }}.</li>
+<li>Model akhir untuk website dilatih ulang pada seluruh rating dengan pengaturan terpilih.</li>
+</ul>
+
+<h2>6. Evaluasi Model</h2>
+<p>Metrik yang dipakai: RMSE, MAE (estimasi rating) serta Precision@K, Recall@K, NDCG@K (ranking). Accuracy tidak dipakai karena bukan masalah klasifikasi biasa. Ranking dievaluasi dengan held-out positive ratings (rating &ge; {{ p.positive_threshold }}) dan {{ p.n_negatives_per_user }} kandidat negatif hasil sampling per pengguna.</p>
+<table>
+<caption>Perbandingan pada data test (K = {{ k }})</caption>
+<thead><tr><th>Model</th><th>RMSE</th><th>MAE</th><th>Precision@{{ k }}</th><th>Recall@{{ k }}</th><th>NDCG@{{ k }}</th></tr></thead>
+<tbody>
+{% for r in rows %}<tr{% if r.key == "hybrid" %} class="chosen"{% endif %}><td>{{ r.label }}</td><td>{{ "%.4f"|format(r.rmse) }}</td><td>{{ "%.4f"|format(r.mae) }}</td><td>{{ "%.4f"|format(r.precision) }}</td><td>{{ "%.4f"|format(r.recall) }}</td><td>{{ "%.4f"|format(r.ndcg) }}</td></tr>{% endfor %}
+</tbody></table>
+<table>
+<caption>Pencarian bobot hybrid pada validation set (baris tebal dipilih)</caption>
+<thead><tr><th>Bobot CF</th><th>NDCG@{{ k }}</th><th>Precision@{{ k }}</th><th>Recall@{{ k }}</th><th>RMSE</th></tr></thead>
+<tbody>
+{% for r in ev.weight_search %}<tr{% if r.cf_weight == ev.best.cf_weight %} class="chosen"{% endif %}><td>{{ "%.1f"|format(r.cf_weight) }}</td><td>{{ "%.4f"|format(r["ndcg@" ~ k]) }}</td><td>{{ "%.4f"|format(r["precision@" ~ k]) }}</td><td>{{ "%.4f"|format(r["recall@" ~ k]) }}</td><td>{{ "%.4f"|format(r.rmse) }}</td></tr>{% endfor %}
+</tbody></table>
+<p>Bobot terpilih: CF {{ ev.best.cf_weight }} / Content {{ ev.best.content_weight }}; ridge lambda {{ ev.best.ridge_lambda }}.</p>
+<h3>Keterbatasan evaluasi</h3>
+<ul>{% for item in p.limitations %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}
+<div class="todo">ISI SENDIRI: tulis analisis singkat Anda (model mana yang terbaik pada metrik apa, dan mengapa menurut Anda). Tuliskan hanya berdasarkan angka pada tabel di atas.</div>
+
+<h2>7. Struktur Project</h2>
+<pre>{{ tree }}</pre>
+<div class="todo">ISI SENDIRI: tempel screenshot struktur project dari VS Code / File Explorer.</div>
+
+<h2>8. Struktur Database (PostgreSQL)</h2>
+<table><caption>books - katalog buku</caption><thead><tr><th>Kolom</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody>
+<tr><td>id</td><td>integer PK</td><td>book_id Goodbooks-10k</td></tr><tr><td>title</td><td>varchar(500), index</td><td></td></tr><tr><td>authors</td><td>text</td><td></td></tr><tr><td>publication_year</td><td>integer, index</td><td>boleh kosong</td></tr><tr><td>average_rating</td><td>float, index</td><td>rata-rata dataset</td></tr><tr><td>ratings_count</td><td>integer, index</td><td></td></tr><tr><td>image_url</td><td>text</td><td></td></tr><tr><td>tags</td><td>text</td><td>tag non-generik dipisah koma</td></tr></tbody></table>
+<table><caption>user_ratings - rating pengguna aplikasi</caption><thead><tr><th>Kolom</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody>
+<tr><td>id</td><td>integer PK</td><td></td></tr><tr><td>session_id</td><td>varchar(64), index</td><td>ID sesi acak per pengguna</td></tr><tr><td>book_id</td><td>FK books.id (CASCADE)</td><td></td></tr><tr><td>rating</td><td>smallint</td><td>CHECK 1-5</td></tr><tr><td>created_at, updated_at</td><td>timestamptz</td><td></td></tr><tr><td colspan="3">UNIQUE (session_id, book_id)</td></tr></tbody></table>
+<table><caption>recommendation_history - riwayat permintaan</caption><thead><tr><th>Kolom</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody>
+<tr><td>id</td><td>integer PK</td><td></td></tr><tr><td>session_id</td><td>varchar(64), index</td><td></td></tr><tr><td>input_preferences</td><td>jsonb</td><td>buku dan rating yang dipakai sebagai input</td></tr><tr><td>algorithm</td><td>varchar(60)</td><td></td></tr><tr><td>hybrid_weight</td><td>float</td><td>bobot Collaborative Filtering</td></tr><tr><td>top_n</td><td>integer</td><td></td></tr><tr><td>created_at</td><td>timestamptz</td><td></td></tr></tbody></table>
+<table><caption>recommendation_items - hasil rekomendasi</caption><thead><tr><th>Kolom</th><th>Tipe</th><th>Keterangan</th></tr></thead><tbody>
+<tr><td>id</td><td>integer PK</td><td></td></tr><tr><td>history_id</td><td>FK recommendation_history.id (ON DELETE CASCADE), index</td><td>hapus riwayat = item ikut terhapus</td></tr><tr><td>book_id</td><td>FK books.id, index</td><td></td></tr><tr><td>rank</td><td>integer</td><td>UNIQUE (history_id, rank)</td></tr><tr><td>collaborative_score, content_score, hybrid_score</td><td>float</td><td>skor 0-1 dari model</td></tr><tr><td>reasons</td><td>jsonb</td><td>kemiripan yang terdeteksi</td></tr></tbody></table>
+<div class="todo">ISI SENDIRI: tempel screenshot isi tabel dari pgAdmin atau psql (books, user_ratings, recommendation_history, recommendation_items) setelah Anda mencoba website.</div>
+
+<h2>9. Hasil Implementasi</h2>
+<div class="todo">ISI SENDIRI: tempel screenshot halaman Home, Discover, Recommendations (pilih dan beri rating), hasil rekomendasi, History, My Ratings, Dashboard, Model Information, dan Contact Us.</div>
+
+<h2>10. Link Video Demonstrasi</h2>
+{% if video_url %}<p><a href="{{ video_url }}">{{ video_url }}</a></p>{% else %}<div class="todo">ISI SENDIRI: tempel link video demonstrasi (atau jalankan <code>python -m scripts.build_report --video-url LINK</code>).</div>{% endif %}
+
+<h2>11. Pembagian Tugas Kelompok</h2>
+{% if roles %}
+<table><thead><tr><th>Nama</th><th>Tugas</th></tr></thead><tbody>{% for m in roles %}<tr><td>{{ m.name }}</td><td style="text-align:left">{{ m.role }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<div class="todo">ISI SENDIRI: pembagian tugas tiap anggota (atau tulis bahwa project dikerjakan individu). Bisa diisi di kolom <code>role</code> pada <code>app/members.json</code>.</div>{% endif %}
+
+<h2>12. Keterbatasan Sistem</h2>
+<ul>
+<li>Dengan hanya beberapa rating, estimasi selera pengguna masih kasar (cold-start ringan); sistem menolak membuat rekomendasi bila rating kurang dari {{ min_ratings }}.</li>
+<li>Skor model adalah estimasi kemiripan statistik antara 0 dan 1, bukan rating Goodreads dan bukan jaminan pengguna menyukai buku tersebut.</li>
+<li>Katalog terbatas pada 10.000 buku populer dataset Goodbooks-10k; buku baru atau niche tidak tersedia.</li>
+<li>Tag ditulis oleh pembaca sehingga dapat berisik; daftar tag generik disusun manual dan mungkin belum mencakup semua kasus.</li>
+<li>Pengguna dikenali lewat cookie sesi tanpa login, sehingga data hilang bila cookie dihapus atau berganti perangkat.</li>
+<li>Sampul buku dimuat dari URL dataset; bila URL tidak lagi tersedia, ditampilkan sampul tipografis sebagai cadangan.</li>
+</ul>
+</body>
+</html>

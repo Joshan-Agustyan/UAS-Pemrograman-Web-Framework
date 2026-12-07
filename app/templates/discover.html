@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import book_card %}
+{% block title %}Discover Books | BookWise{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <header class="page-head">
+    <h1>Discover books</h1>
+    <p>Search the catalogue by title or author, narrow it by tag, and rate anything you have read.</p>
+  </header>
+
+  <form class="filters" method="get" action="/discover" role="search">
+    <div class="field"><label for="q">Title or author</label><input class="input" id="q" name="q" type="search" value="{{ q }}" maxlength="100" placeholder="For example: Tolkien"></div>
+    <div class="field"><label for="tag">Tag</label>
+      <select class="select" id="tag" name="tag">
+        <option value="">All tags</option>
+        {% for t in tags %}<option value="{{ t }}"{% if t == tag %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="sort">Sort by</label>
+      <select class="select" id="sort" name="sort">
+        {% for key, label in sort_options.items() %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="btn-row"><button class="btn" type="submit">Search</button>{% if q or tag or sort != "rating" %}<a class="btn btn--ghost" href="/discover">Reset</a>{% endif %}</div>
+  </form>
+
+  <p class="result-count" aria-live="polite">{{ total|fmt_int }} {{ "book" if total == 1 else "books" }}{% if q %} matching &ldquo;{{ q }}&rdquo;{% endif %}{% if tag %} tagged {{ tag }}{% endif %}. Page {{ page }} of {{ pages }}.</p>
+
+  {% if books %}
+  <ul class="grid-books">
+    {% for b in books %}{{ book_card(b, my_ratings.get(b.id, 0)) }}{% endfor %}
+  </ul>
+  {% elif not q and not tag %}
+  <div class="empty"><p><strong>The catalogue is empty.</strong> Import it with <code class="cmd">python -m scripts.import_books</code>, then reload this page.</p></div>
+  {% else %}
+  <div class="empty"><p>No books match these filters. Try a shorter search or choose &ldquo;All tags&rdquo;.</p></div>
+  {% endif %}
+
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Pagination">
+    {% set base = "/discover?q=" ~ (q|urlencode) ~ "&tag=" ~ (tag|urlencode) ~ "&sort=" ~ sort ~ "&page=" %}
+    {% if page > 1 %}<a class="btn btn--ghost btn--small" href="{{ base ~ (page - 1) }}" rel="prev">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn--ghost btn--small" href="{{ base ~ (page + 1) }}" rel="next">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+  <div style="height: 96px"></div>
+</div>
+{% endblock %}

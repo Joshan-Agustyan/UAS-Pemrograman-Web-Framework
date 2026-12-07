@@ -1,0 +1,73 @@
+{# Komponen yang dipakai ulang di banyak halaman #}
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{# Sampul buku: gambar asli di atas, sampul tipografis di bawahnya sebagai cadangan (dipakai bila gambar gagal dimuat). #}
+{% macro cover(book, size="lg") -%}
+{% set real = book.image_url|has_cover %}
+<div class="cover cover--{{ size }} tone-{{ book.id % 4 }}">
+  {%- if real %}<img class="cover__img" src="{{ book.image_url }}" alt="Cover of {{ book.title }}" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+  <div class="cover__type"{% if real %} aria-hidden="true"{% endif %}><span class="cover__title">{{ book.title }}</span><span class="cover__author">{{ book.authors|first_author }}</span></div>
+</div>
+{%- endmacro %}
+
+{% macro stars(book_id, value=0) -%}
+<div class="stars" role="group" aria-label="Your rating" data-stars data-book-id="{{ book_id }}" data-value="{{ value }}">
+{%- for n in range(1, 6) %}<button type="button" class="star{% if n <= value %} is-on{% endif %}" data-rating="{{ n }}" aria-label="{{ n }} of 5 stars" aria-pressed="{{ 'true' if n == value else 'false' }}"><svg class="icon" aria-hidden="true"><use href="#i-star"></use></svg></button>{% endfor -%}
+</div>
+{%- endmacro %}
+
+{% macro book_card(book, my_rating=0) -%}
+<li class="book">
+  <div class="book__cover">{{ cover(book, "lg") }}</div>
+  <div>
+    <h3 class="book__title">{{ book.title }}</h3>
+    <p class="book__author">{{ book.authors|first_author }}</p>
+    <p class="book__meta">Dataset average {{ book.average_rating|fmt_float }} from {{ book.ratings_count|fmt_int }} ratings{% if book.publication_year %}, first published {{ book.publication_year }}{% endif %}</p>
+    {% set shown = book.tags|tag_list(3) %}
+    {% if shown %}<ul class="tags">{% for t in shown %}<li class="tag">{{ t }}</li>{% endfor %}</ul>{% endif %}
+    {{ stars(book.id, my_rating) }}
+  </div>
+</li>
+{%- endmacro %}
+
+{% macro meter(label, value, extra="") -%}
+<div class="meter {{ extra }}"><span>{{ label }}</span><div class="meter__track" role="presentation"><div class="meter__fill" style="width: {{ (value * 100)|round|int }}%"></div></div><span class="meter__value">{{ '%.2f'|format(value) }}</span></div>
+{%- endmacro %}
+
+{% macro rec_card(item, first=False) -%}
+<li class="rec{% if first %} rec--first{% endif %}">
+  {{ cover(item.book, "lg") }}
+  <div>
+    <p class="rec__rank">#{{ item.rank }}</p>
+    <h3 class="rec__title">{{ item.book.title }}</h3>
+    <p class="rec__author">{{ item.book.authors|first_author }}</p>
+    <p class="rec__dataset muted">Dataset average {{ item.book.average_rating|fmt_float }} from {{ item.book.ratings_count|fmt_int }} Goodreads ratings</p>
+    <div class="meters" role="group" aria-label="Model scores for {{ item.book.title }}">
+      {{ meter("Collaborative", item.collaborative_score) }}
+      {{ meter("Content", item.content_score) }}
+      {{ meter("Hybrid", item.hybrid_score, "meter--hybrid") }}
+    </div>
+    {% if item.reasons %}
+    <p class="reasons-title">Similarities the model found</p>
+    <ul class="reasons">{% for r in item.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</li>
+{%- endmacro %}
+
+{# Tabel metrik evaluasi (angka asli dari evaluation.json) #}
+{% macro metrics_table(rows, k) -%}
+<div class="table-wrap">
+  <table class="table">
+    <caption>Measured on held-out test ratings. Lower is better for RMSE and MAE; higher is better for the other columns.</caption>
+    <thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th><th scope="col">Precision@{{ k }}</th><th scope="col">Recall@{{ k }}</th><th scope="col">NDCG@{{ k }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr{% if r.key == "hybrid" %} class="is-chosen"{% endif %}><th scope="row">{{ r.label }}</th><td>{{ '%.4f'|format(r.rmse) }}</td><td>{{ '%.4f'|format(r.mae) }}</td><td>{{ '%.4f'|format(r.precision) }}</td><td>{{ '%.4f'|format(r.recall) }}</td><td>{{ '%.4f'|format(r.ndcg) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
